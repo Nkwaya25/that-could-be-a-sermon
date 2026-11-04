@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>That Could be a Sermon</title>
+<meta name="description" content="Pull a random prompt, prep for a minute, preach for two. A faith party game for any group size.">
+<meta name="theme-color" content="#15141b">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body data-phase="idle">
+<main class="stage">
+  <p class="brand">That Could be a <em>Sermon</em></p>
+
+  <section class="prompt-wrap" aria-live="polite">
+    <p class="kind" id="kind">Everyday line</p>
+    <h1 class="prompt" id="prompt">Waiting on the runway</h1>
+  </section>
+
+  <div class="play">
+    <div class="dial" role="timer" aria-live="off">
+      <svg viewBox="0 0 120 120" aria-hidden="true">
+        <circle class="track" cx="60" cy="60" r="54"></circle>
+        <circle class="arc" id="arc" cx="60" cy="60" r="54"></circle>
+      </svg>
+      <div class="readout">
+        <span class="time" id="time">0:00</span>
+        <span class="phase" id="phase">Ready</span>
+      </div>
+    </div>
+
+    <div class="controls">
+      <button class="secondary" id="shuffle" type="button">New prompt</button>
+      <button class="primary" id="primary" type="button">Start prep</button>
+    </div>
+
+    <p class="hint" id="hint">1 minute to prep, then 2 minutes to preach.</p>
+  </div>
+
+  <nav class="footer" aria-label="More">
+    <button class="link" id="share" type="button">Share this prompt</button>
+    <a class="link" id="suggest" href="#suggest">Suggest a prompt</a>
+    <button class="link" id="about-open" type="button">About</button>
+  </nav>
+</main>
+
+<div class="about" id="about" role="dialog" aria-modal="true" aria-labelledby="about-title" hidden>
+  <div class="about-card">
+    <h2 id="about-title">About</h2>
+    <p>Faith should be fun to share. This game turns everyday moments into small sermons, and every one of them is an excuse to talk about Jesus together.</p>
+    <p>Play it at the table, in the car, on a long-distance call.</p>
+    <blockquote>
+      <p>A cheerful heart makes good medicine.</p>
+      <cite>Proverbs 17:22 (WEB)</cite>
+    </blockquote>
+    <button class="secondary" id="about-close" type="button">Close</button>
+  </div>
+</div>
+
+<script src="prompts.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
