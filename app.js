@@ -5,9 +5,9 @@ const CONFIG = {
   preachSeconds: 120,
   // Your live address, e.g. "https://thatcouldbeasermon.com/". Used to build share links.
   // Leave empty to use whatever address the page is opened from.
-  siteUrl: "",
+  siteUrl: "https://thatcouldbeasermon.com/",
   // Where "Suggest a prompt" emails go, e.g. "hello@thatcouldbeasermon.com".
-  suggestEmail: "Abatangana25@gmail.com"
+  suggestEmail: "timnkwaya@protonmail.com"
 };
 
 /* ---------- Prompts ---------- */
