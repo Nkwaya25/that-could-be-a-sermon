@@ -7,7 +7,7 @@ const CONFIG = {
   // Leave empty to use whatever address the page is opened from.
   siteUrl: "https://thatcouldbeasermon.com/",
   // Where "Suggest a prompt" emails go, e.g. "hello@thatcouldbeasermon.com".
-  suggestEmail: "timnkwaya@protonmail.com"
+  suggestEmail: "hello@thatcouldbeasermon.com"
 };
 
 /* ---------- Prompts ---------- */
