@@ -107,6 +107,7 @@ window.PROMPTS = {
     "Leftovers taste better the next day",
     "A sticker that won't peel off cleanly",
     "Simon says",
+    "I'm biased but I'm not corrupt",
   ],
 
   // Hidden: the site ignores this list. Rename "hiddenWords" back to "words" to bring it back.
