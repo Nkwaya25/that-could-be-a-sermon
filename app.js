@@ -3,11 +3,13 @@
 const CONFIG = {
   prepSeconds: 60,
   preachSeconds: 120,
+  // The dial pulses gently for this many seconds before preaching ends.
+  closingSeconds: 10,
   // Your live address, e.g. "https://thatcouldbeasermon.com/". Used to build share links.
   // Leave empty to use whatever address the page is opened from.
   siteUrl: "https://thatcouldbeasermon.com/",
   // Where "Suggest a prompt" emails go, e.g. "hello@thatcouldbeasermon.com".
-  suggestEmail: "hello@thatcouldbeasermon.com"
+  suggestEmail: "Abatangana25@gmail.com"
 };
 
 /* ---------- Prompts ---------- */
@@ -40,8 +42,8 @@ const ALL = (() => {
 const $ = id => document.getElementById(id);
 const els = {
   kind: $("kind"), prompt: $("prompt"), time: $("time"), phase: $("phase"), arc: $("arc"),
-  shuffle: $("shuffle"), primary: $("primary"), hint: $("hint"),
-  share: $("share"), suggest: $("suggest"), about: $("about"),
+  shuffle: $("shuffle"), primary: $("primary"), primaryLabel: $("primary-label"), hint: $("hint"),
+  share: $("share"), shareDone: $("share-done"), suggest: $("suggest"), about: $("about"),
   aboutOpen: $("about-open"), aboutClose: $("about-close")
 };
 const CIRC = 2 * Math.PI * 54;
@@ -60,15 +62,18 @@ function refill() {
   if (current && deck.length > 1 && deck[deck.length - 1].s === current.s) deck.unshift(deck.pop());
 }
 
+// Restart a CSS animation class on an element (used for the soft blur swaps).
+function replay(el, cls) {
+  el.classList.remove(cls);
+  void el.offsetWidth;
+  el.classList.add(cls);
+}
+
 function show(p, animate = true) {
   current = p;
   els.kind.textContent = p.k;
   els.prompt.textContent = p.t;
-  if (animate) {
-    els.prompt.classList.remove("swap");
-    void els.prompt.offsetWidth;
-    els.prompt.classList.add("swap");
-  }
+  if (animate) { replay(els.kind, "swap"); replay(els.prompt, "swap"); }
 }
 
 function draw() {
@@ -128,10 +133,13 @@ function setPhase(p) {
   phase = p;
   document.body.dataset.phase = p;
   els.phase.textContent = UI[p].label;
-  els.primary.textContent = UI[p].primary;
+  els.primaryLabel.textContent = UI[p].primary;
   els.hint.textContent = UI[p].hint;
+  for (const el of [els.phase, els.primaryLabel, els.hint]) replay(el, "soft");
   els.shuffle.hidden = p !== "idle";
+  els.shareDone.hidden = p !== "done";
   cancelAnimationFrame(raf);
+  document.body.classList.remove("closing");
   startedAt = performance.now();
   const running = p === "prep" || p === "preach";
   keepAwake(running);
@@ -150,30 +158,40 @@ function tick(now) {
     if (left <= 0) { chime([783.99, 987.77]); setPhase("done"); return; }
     els.time.textContent = fmt(left);
     setArc(left / CONFIG.preachSeconds);
+    document.body.classList.toggle("closing", left <= CONFIG.closingSeconds);
   }
   raf = requestAnimationFrame(tick);
 }
 
 /* ---------- Footer ---------- */
 
-function flash(btn, msg) {
+function flash(btn, msg, ok = false) {
   const original = btn.dataset.label || btn.textContent;
   btn.dataset.label = original;
   btn.textContent = msg;
+  btn.classList.toggle("ok", ok);   // ok = a small tick grows in before the text
   clearTimeout(btn._t);
-  btn._t = setTimeout(() => { btn.textContent = original; }, 2200);
+  btn._t = setTimeout(() => { btn.textContent = original; btn.classList.remove("ok"); }, 2200);
 }
 
-async function sharePrompt() {
-  const base = CONFIG.siteUrl || (location.origin + location.pathname);
+function mins(s) { return s % 60 === 0 ? (s / 60) + (s === 60 ? " minute" : " minutes") : s + " seconds"; }
+
+// fromDone = shared from the Amen screen, so the message says you just preached it.
+async function sharePrompt(btn = els.share, fromDone = false) {
+  // Opened as a local file, location.origin is "null", so fall back to the live site for the link.
+  const base = CONFIG.siteUrl || (/^https?:$/.test(location.protocol) ? location.origin + location.pathname : "");
   const url = base + "#p-" + current.s;
-  const text = "That could be a sermon: “" + current.t + "”. Your turn to preach.";
-  if (navigator.share) {
-    try { await navigator.share({ title: "That Could be a Sermon", text, url }); return; }
-    catch (e) { if (e && e.name === "AbortError") return; }
-  }
-  try { await navigator.clipboard.writeText(text + " " + url); flash(els.share, "Link copied"); }
-  catch (e) { flash(els.share, "Couldn't copy the link"); }
+  const text = fromDone
+    ? "I just preached on “" + current.t + "”. Your turn."
+    : "“" + current.t + "”. You have " + mins(CONFIG.prepSeconds) + " to prep and " + mins(CONFIG.preachSeconds) + " to preach.";
+  try {
+    if (navigator.share) {
+      try { await navigator.share({ title: "That Could be a Sermon", text, url }); return; }
+      catch (e) { if (e && e.name === "AbortError") return; }
+    }
+    await navigator.clipboard.writeText(text + " " + url);
+    flash(btn, "Link copied", true);
+  } catch (e) { flash(btn, "Couldn't copy the link"); }
 }
 
 if (CONFIG.suggestEmail) {
@@ -183,7 +201,14 @@ if (CONFIG.suggestEmail) {
 }
 
 let lastFocus = null;
-function openAbout() { lastFocus = document.activeElement; els.about.hidden = false; els.aboutClose.focus(); }
+function openAbout() {
+  lastFocus = document.activeElement;
+  els.about.hidden = false;
+  // Grow the panel out of the About link instead of from nowhere.
+  const card = els.about.firstElementChild, b = els.aboutOpen.getBoundingClientRect(), c = card.getBoundingClientRect();
+  card.style.transformOrigin = (b.left + b.width / 2 - c.left) + "px " + (b.top + b.height / 2 - c.top) + "px";
+  els.aboutClose.focus();
+}
 function closeAbout() { els.about.hidden = true; if (lastFocus) lastFocus.focus(); }
 
 /* ---------- Events ---------- */
@@ -195,7 +220,8 @@ els.primary.addEventListener("click", () => {
   else if (phase === "preach") { setPhase("done"); }
   else { draw(); setPhase("idle"); }
 });
-els.share.addEventListener("click", sharePrompt);
+els.share.addEventListener("click", () => sharePrompt(els.share, false));
+els.shareDone.addEventListener("click", () => sharePrompt(els.shareDone, true));
 els.aboutOpen.addEventListener("click", openAbout);
 els.aboutClose.addEventListener("click", closeAbout);
 els.about.addEventListener("click", e => { if (e.target === els.about) closeAbout(); });
@@ -211,6 +237,23 @@ window.addEventListener("hashchange", () => {
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible" && (phase === "prep" || phase === "preach")) keepAwake(true);
 });
+
+/* ---------- Magnetic button ---------- */
+
+if (matchMedia("(hover: hover) and (pointer: fine)").matches && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+  const lean = (bx, by, lx, ly) => {
+    const s = els.primary.style;
+    s.setProperty("--mx", bx + "px"); s.setProperty("--my", by + "px");
+    s.setProperty("--lx", lx + "px"); s.setProperty("--ly", ly + "px");
+  };
+  window.addEventListener("pointermove", e => {
+    const r = els.primary.getBoundingClientRect();
+    const dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
+    if (Math.hypot(dx, dy) < 140) lean(dx * 0.08, dy * 0.08, dx * 0.12, dy * 0.12);
+    else lean(0, 0, 0, 0);
+  });
+  document.addEventListener("pointerleave", () => lean(0, 0, 0, 0));
+}
 
 /* ---------- Start ---------- */
 

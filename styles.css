@@ -3,10 +3,13 @@
 @font-face { font-family: "Instrument Serif"; font-style: italic; font-weight: 400; font-display: block; src: url("fonts/instrument-serif-latin-400-italic.woff2") format("woff2"); }
 @font-face { font-family: "Figtree"; font-style: normal; font-weight: 300 900; font-display: block; src: url("fonts/figtree-latin-wght-normal.woff2") format("woff2"); }
 
+/* Registered so the ambient glow colour can fade between phases like the background does. */
+@property --glow { syntax: "<color>"; inherits: true; initial-value: #d9cfc0; }
+
 /* Layout: one calm screen. Title, prompt, dial, one primary action, quiet footer.
    The whole room changes colour with the phase: neutral (ready), navy (prep), amber (preach). */
 :root {
-  --bg-idle: #15141b;
+  --bg-idle: #221f3b;
   --bg-prep: #121a36;
   --bg-preach: #2b1611;
   --ink: #f4eee4;
@@ -16,6 +19,9 @@
   --accent-idle: #d9cfc0;
   --accent-prep: #93acff;
   --accent-preach: #ffb36b;
+  /* The one surprise colour: used only on the main call to action. */
+  --pop: #ff6a57;
+  --pop-hover: #ff8473;
   --display: "Instrument Serif", "Iowan Old Style", Georgia, serif;
   --body: "Figtree", "Segoe UI", system-ui, sans-serif;
   color-scheme: dark;
@@ -29,13 +35,33 @@ body {
   background: var(--bg);
   color: var(--ink);
   font-family: var(--body);
-  transition: background-color 1.2s ease;
+  --glow: var(--accent-idle);
+  transition: background-color 1.2s ease, --glow 1.2s ease;
   -webkit-font-smoothing: antialiased;
 }
-body[data-phase="prep"] { --bg: var(--bg-prep); --accent: var(--accent-prep); }
-body[data-phase="preach"], body[data-phase="done"] { --bg: var(--bg-preach); --accent: var(--accent-preach); }
+body[data-phase="prep"] { --bg: var(--bg-prep); --accent: var(--accent-prep); --glow: var(--accent-prep); }
+body[data-phase="preach"], body[data-phase="done"] { --bg: var(--bg-preach); --accent: var(--accent-preach); --glow: var(--accent-preach); }
+
+/* Ambient glow: a soft light that drifts very slowly behind everything. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: -25%;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(45% 40% at 28% 32%, color-mix(in srgb, var(--glow) 16%, transparent), transparent 70%),
+    radial-gradient(40% 35% at 75% 72%, color-mix(in srgb, var(--glow) 9%, transparent), transparent 70%);
+  animation: drift 32s ease-in-out infinite alternate;
+}
+@keyframes drift {
+  from { transform: translate3d(-4%, -3%, 0) scale(1); }
+  to { transform: translate3d(5%, 4%, 0) scale(1.15); }
+}
 
 .stage {
+  position: relative;
+  z-index: 1;
   min-height: 100%;
   display: grid;
   grid-template-rows: auto 1fr auto auto;
@@ -79,10 +105,14 @@ body[data-phase="preach"], body[data-phase="done"] { --bg: var(--bg-preach); --a
 .prompt::before { content: "\201C"; }
 .prompt::after { content: "\201D"; }
 .prompt.swap { animation: swap 0.45s ease; }
+.kind.swap { animation: swap 0.45s ease 0.06s both; }
 @keyframes swap {
-  from { opacity: 0; transform: translateY(8px); }
-  to { opacity: 1; transform: none; }
+  from { opacity: 0; transform: translateY(8px); filter: blur(6px); }
+  to { opacity: 1; transform: none; filter: blur(0); }
 }
+/* Small text changes (phase word, button label, hint) crossfade through a light blur. */
+.soft { animation: soft 0.35s ease both; }
+@keyframes soft { from { opacity: 0; filter: blur(4px); } to { opacity: 1; filter: blur(0); } }
 
 .play { display: grid; justify-items: center; gap: clamp(16px, 3vh, 32px); }
 .dial { position: relative; width: min(230px, 32vh, 62vw); aspect-ratio: 1; }
@@ -97,6 +127,10 @@ body[data-phase="preach"], body[data-phase="done"] { --bg: var(--bg-preach); --a
   letter-spacing: -0.02em;
 }
 .phase { font-family: var(--display); font-style: italic; font-size: 1.25rem; color: var(--accent); transition: color 1.2s ease; }
+/* Last seconds of preaching: the dial breathes and the ring warms. */
+body.closing .dial { animation: beat 1s ease-in-out infinite; }
+body.closing .dial .arc { stroke: #ff8a4c; }
+@keyframes beat { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.035); } }
 body[data-phase="done"] .dial { animation: settle 1.6s ease; }
 @keyframes settle { 0% { transform: scale(1); } 30% { transform: scale(1.04); } 100% { transform: scale(1); } }
 
@@ -111,12 +145,28 @@ button { font: inherit; cursor: pointer; }
   border: 1px solid transparent;
   transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.12s ease, color 1.2s ease;
 }
-.primary:active, .secondary:active { transform: scale(0.97); }
+.primary { transform: translate(var(--mx, 0px), var(--my, 0px)); }
+#primary-label { display: inline-block; transform: translate(var(--lx, 0px), var(--ly, 0px)); transition: transform 0.2s ease-out; }
+.primary:active { transform: translate(var(--mx, 0px), var(--my, 0px)) scale(0.97); }
+.secondary:active { transform: scale(0.97); }
 button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .primary { background: var(--ink); color: var(--bg); }
 .primary:hover { background: #ffffff; }
+/* Starting actions (Start prep, Next prompt) get the surprise colour; mid-round it goes quiet again. */
+body[data-phase="idle"] .primary, body[data-phase="done"] .primary { background: var(--pop); color: #1d1214; }
+body[data-phase="idle"] .primary:hover, body[data-phase="done"] .primary:hover { background: var(--pop-hover); }
 .secondary { background: transparent; color: var(--ink); border-color: var(--line); }
 .secondary:hover { border-color: rgba(244, 238, 228, 0.35); }
+
+/* "Link copied": a small tick grows in ahead of the text. */
+.ok::before {
+  content: "\2713";
+  display: inline-block;
+  margin-right: 6px;
+  color: var(--accent);
+  animation: tick 0.4s cubic-bezier(0.2, 1.5, 0.4, 1) both;
+}
+@keyframes tick { from { opacity: 0; transform: scale(0.2); } to { opacity: 1; transform: none; } }
 
 .hint { margin: 0; font-size: 0.95rem; color: var(--muted); min-height: 1.4em; }
 
@@ -144,6 +194,7 @@ body[data-phase="prep"] .footer, body[data-phase="preach"] .footer { opacity: 0.
 
 /* About panel */
 .about {
+  z-index: 2;
   position: fixed;
   inset: 0;
   display: grid;
@@ -165,7 +216,9 @@ body[data-phase="prep"] .footer, body[data-phase="preach"] .footer { opacity: 0.
   display: grid;
   gap: 14px;
   text-align: left;
+  animation: grow 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
+@keyframes grow { from { opacity: 0; transform: scale(0.8); } to { opacity: 1; transform: none; } }
 .about-card h2 { margin: 0; font-family: var(--display); font-weight: 400; font-size: 2rem; }
 .about-card > p { margin: 0; line-height: 1.55; color: rgba(244, 238, 228, 0.82); }
 .about-card blockquote {
